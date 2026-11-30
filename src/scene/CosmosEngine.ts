@@ -71,11 +71,14 @@ export class CosmosEngine {
   private lastGalaxyView: string = '';
   private lastMultiverseToggle: boolean = false;
 
-  // Raycasting
+  // Raycasting & Touch tracking
   private raycaster = new THREE.Raycaster();
   private pointer = new THREE.Vector2(-99, -99);
   private pointerDownPos = new THREE.Vector2();
+  private activePointers = new Set<number>();
+  private hadMultiTouch = false;
   private hoveredLabel: string | null = null;
+  private resizeObserver: ResizeObserver | null = null;
 
   // State & Loop
   private state: SimState;
@@ -92,6 +95,7 @@ export class CosmosEngine {
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
+    const aspect = width / Math.max(height, 1);
 
     // 1. Renderer
     this.renderer = new THREE.WebGLRenderer({
@@ -100,9 +104,10 @@ export class CosmosEngine {
       alpha: false,
     });
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, width < 640 ? 1.75 : 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
+    this.renderer.domElement.style.touchAction = 'none';
     container.appendChild(this.renderer.domElement);
 
     // 2. Scene & Lighting
@@ -117,15 +122,16 @@ export class CosmosEngine {
     this.scene.add(ambient, keyLight, rimLight);
 
     // 3. Camera & OrbitControls
-    this.camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 800);
+    this.camera = new THREE.PerspectiveCamera(this.getResponsiveFov(aspect), aspect, 0.1, 800);
     const initialPreset = CAMERA_PRESETS[initialState.realm];
-    this.camera.position.copy(initialPreset.pos);
+    this.camera.position.copy(this.adjustPosForAspect(initialPreset.pos, initialPreset.target));
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.06;
-    this.controls.maxDistance = 155;
+    this.controls.maxDistance = 175;
     this.controls.minDistance = 6;
+    this.controls.rotateSpeed = 0.85;
     this.controls.target.copy(initialPreset.target);
     this.controls.addEventListener('start', () => {
       // Cancel automated camera glide the instant user drags
@@ -164,9 +170,14 @@ export class CosmosEngine {
 
     // 7. Listeners
     window.addEventListener('resize', this.handleResize);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.handleResize());
+      this.resizeObserver.observe(container);
+    }
     this.renderer.domElement.addEventListener('pointermove', this.handlePointerMove);
     this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
     this.renderer.domElement.addEventListener('pointerup', this.handlePointerUp);
+    this.renderer.domElement.addEventListener('pointercancel', this.handlePointerCancel);
 
     this.animate();
   }
@@ -262,8 +273,20 @@ export class CosmosEngine {
     }
   }
 
+  private getResponsiveFov(aspect: number): number {
+    if (aspect >= 1) return 50;
+    return Math.min(64, 50 + (1 - aspect) * 24);
+  }
+
+  private adjustPosForAspect(pos: THREE.Vector3, target: THREE.Vector3): THREE.Vector3 {
+    const aspect = this.camera ? this.camera.aspect : window.innerWidth / Math.max(window.innerHeight, 1);
+    if (aspect >= 1) return pos.clone();
+    const scale = Math.min(1.38, 1 + (1 - aspect) * 0.55);
+    return target.clone().add(pos.clone().sub(target).multiplyScalar(scale));
+  }
+
   private flyTo(pos: THREE.Vector3, target: THREE.Vector3): void {
-    this.desiredCamPos.copy(pos);
+    this.desiredCamPos.copy(this.adjustPosForAspect(pos, target));
     this.desiredTarget.copy(target);
     this.isTransitioning = true;
   }
@@ -298,8 +321,12 @@ export class CosmosEngine {
     if (this.disposed) return;
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
-    this.camera.aspect = width / height;
+    if (width <= 0 || height <= 0) return;
+    const aspect = width / height;
+    this.camera.aspect = aspect;
+    this.camera.fov = this.getResponsiveFov(aspect);
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, width < 640 ? 1.75 : 2));
     this.renderer.setSize(width, height);
     this.composer.setSize(width, height);
     this.bloomPass.setSize(width, height);
@@ -312,6 +339,10 @@ export class CosmosEngine {
   }
 
   private handlePointerMove = (e: PointerEvent): void => {
+    if (e.pointerType === 'touch') {
+      this.hoveredLabel = null;
+      return;
+    }
     this.updatePointerNDC(e);
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hits = this.raycaster.intersectObjects(this.getActiveClickables(), false);
@@ -326,13 +357,37 @@ export class CosmosEngine {
   };
 
   private handlePointerDown = (e: PointerEvent): void => {
-    this.pointerDownPos.set(e.clientX, e.clientY);
+    this.activePointers.add(e.pointerId);
+    if (this.activePointers.size > 1) {
+      this.hadMultiTouch = true;
+    } else {
+      this.hadMultiTouch = false;
+      this.pointerDownPos.set(e.clientX, e.clientY);
+    }
+    if (e.pointerType === 'touch') {
+      this.hoveredLabel = null;
+    }
+  };
+
+  private handlePointerCancel = (e: PointerEvent): void => {
+    this.activePointers.delete(e.pointerId);
+    if (this.activePointers.size === 0) {
+      this.hadMultiTouch = false;
+    }
   };
 
   private handlePointerUp = (e: PointerEvent): void => {
-    // Only trigger object selection on a crisp click (not an orbit drag)
+    this.activePointers.delete(e.pointerId);
+    const wasMulti = this.hadMultiTouch;
+    if (this.activePointers.size === 0) {
+      this.hadMultiTouch = false;
+    }
+    if (wasMulti) return;
+
+    // Only trigger object selection on a crisp click/tap (not an orbit drag)
+    const maxDrift = e.pointerType === 'touch' ? 14 : 6;
     const dist = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
-    if (dist > 6) return;
+    if (dist > maxDrift) return;
 
     this.updatePointerNDC(e);
     this.raycaster.setFromCamera(this.pointer, this.camera);
@@ -419,9 +474,12 @@ export class CosmosEngine {
     this.disposed = true;
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.handleResize);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     this.renderer.domElement.removeEventListener('pointermove', this.handlePointerMove);
     this.renderer.domElement.removeEventListener('pointerdown', this.handlePointerDown);
     this.renderer.domElement.removeEventListener('pointerup', this.handlePointerUp);
+    this.renderer.domElement.removeEventListener('pointercancel', this.handlePointerCancel);
     this.controls.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {

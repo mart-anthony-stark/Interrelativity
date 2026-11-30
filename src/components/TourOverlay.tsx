@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   ChevronLeft,
   ChevronRight,
   Compass,
@@ -14,12 +15,15 @@ import {
 } from 'lucide-react';
 import { NEURAL_VOICES, NeuralNarratorId, tourNarrator } from '../audio/tourNarrator';
 import { TOUR_STOPS } from '../data/encyclopedia';
+import { ViewportMode } from '../hooks/useViewport';
 
 interface TourOverlayProps {
   stepIndex: number;
   onPrev: () => void;
   onNext: () => void;
   onClose: () => void;
+  viewportMode: ViewportMode;
+  onOpenGuide?: () => void;
 }
 
 export const TourOverlay: React.FC<TourOverlayProps> = ({
@@ -27,6 +31,8 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
   onPrev,
   onNext,
   onClose,
+  viewportMode,
+  onOpenGuide,
 }) => {
   const stop = TOUR_STOPS[stepIndex];
   const progress = ((stepIndex + 1) / TOUR_STOPS.length) * 100;
@@ -219,11 +225,13 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
         </button>
       </div>
 
-      <p style={{ fontSize: 12.5, lineHeight: 1.58, color: '#e2e8f0', marginBottom: 7 }}>
-        {stop.narration}
-      </p>
+      <div className="tour-copy-scroll">
+        <p style={{ fontSize: 12.5, lineHeight: 1.58, color: '#e2e8f0', marginBottom: 7 }}>
+          {stop.narration}
+        </p>
 
-      <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 10 }}>{stop.insight}</div>
+        <div style={{ fontSize: 11, color: '#94a3b8', marginBottom: 10 }}>{stop.insight}</div>
+      </div>
 
       {/* Neural Voice & Speed Settings Strip */}
       {showVoiceSettings && (
@@ -280,16 +288,8 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
       )}
 
       {/* Bottom Controls Row: Voice Controls + Chapter Nav */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+      <div className="tour-controls-row">
+        <div className="tour-voice-group">
           <button
             type="button"
             className={`icon-btn ${voiceEnabled ? 'active' : ''}`}
@@ -303,9 +303,10 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
               }
             }}
             title={voiceEnabled ? 'Mute Tour Voice' : 'Enable Tour Voice'}
+            aria-label={voiceEnabled ? 'Mute tour voice' : 'Enable tour voice'}
           >
             {voiceEnabled ? <Volume2 size={13} /> : <VolumeX size={13} />}
-            <span>{voiceEnabled ? 'Voice On' : 'Muted'}</span>
+            <span className="tour-voice-label">{voiceEnabled ? 'Voice On' : 'Muted'}</span>
           </button>
 
           <button
@@ -341,7 +342,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
             title="Auto-Advance to next chapter after narration finishes"
           >
             <FastForward size={12} />
-            <span>Auto</span>
+            <span className="tour-auto-label">Auto</span>
           </button>
 
           <button
@@ -354,9 +355,22 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
           >
             <SlidersHorizontal size={12} />
           </button>
+
+          {viewportMode === 'mobile' && onOpenGuide && (
+            <button
+              type="button"
+              className="icon-btn"
+              style={{ height: 30, padding: '0 8px' }}
+              onClick={onOpenGuide}
+              title="Open Science Guide"
+              aria-label="Open Science Guide"
+            >
+              <BookOpen size={12} />
+            </button>
+          )}
         </div>
 
-        <div style={{ display: 'flex', gap: 6 }}>
+        <div className="tour-nav-group">
           <button
             type="button"
             className="icon-btn"
@@ -373,7 +387,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
             style={{ height: 30 }}
             onClick={onNext}
           >
-            <span>{stepIndex === TOUR_STOPS.length - 1 ? 'Finish Tour' : 'Next'}</span>
+            <span>{stepIndex === TOUR_STOPS.length - 1 ? 'Finish' : 'Next'}</span>
             <ChevronRight size={14} />
           </button>
         </div>

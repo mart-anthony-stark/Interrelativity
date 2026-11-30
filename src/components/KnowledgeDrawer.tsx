@@ -1,6 +1,7 @@
-import React from 'react';
-import { BookOpen, ChevronRight, Sparkles } from 'lucide-react';
+import React, { useRef } from 'react';
+import { BookOpen, ChevronRight, Sparkles, X } from 'lucide-react';
 import { COSMIC_OBJECTS, REALMS } from '../data/encyclopedia';
+import { ViewportMode } from '../hooks/useViewport';
 import { GalaxyId, SimState } from '../types/cosmos';
 import { RotationCurveChart } from './RotationCurveChart';
 
@@ -9,6 +10,9 @@ interface KnowledgeDrawerProps {
   open: boolean;
   onToggleOpen: () => void;
   onSelectObject: (objectId: string) => void;
+  viewportMode: ViewportMode;
+  isTouch: boolean;
+  hideReopenButton?: boolean;
 }
 
 const ACCENT_HEX: Record<string, string> = {
@@ -24,16 +28,35 @@ export const KnowledgeDrawer: React.FC<KnowledgeDrawerProps> = ({
   open,
   onToggleOpen,
   onSelectObject,
+  viewportMode,
+  isTouch,
+  hideReopenButton = false,
 }) => {
   const realmInfo = REALMS.find((r) => r.id === state.realm)!;
   const activeObj =
     COSMIC_OBJECTS[state.selectedObjectId] || COSMIC_OBJECTS[realmInfo.defaultObjectId];
 
   const realmObjects = Object.values(COSMIC_OBJECTS).filter((o) => o.realm === state.realm);
+  const isMobile = viewportMode === 'mobile';
+  const swipeStartYRef = useRef<number | null>(null);
+
+  const handleHeaderTouchStart = (e: React.TouchEvent) => {
+    if (!isMobile) return;
+    swipeStartYRef.current = e.touches[0]?.clientY ?? null;
+  };
+
+  const handleHeaderTouchEnd = (e: React.TouchEvent) => {
+    if (!isMobile || swipeStartYRef.current === null) return;
+    const endY = e.changedTouches[0]?.clientY ?? swipeStartYRef.current;
+    if (endY - swipeStartYRef.current > 44) {
+      onToggleOpen();
+    }
+    swipeStartYRef.current = null;
+  };
 
   return (
     <>
-      {!open && (
+      {!open && !hideReopenButton && (
         <button
           type="button"
           className="icon-btn primary drawer-reopen-btn hud-interactive"
@@ -44,25 +67,41 @@ export const KnowledgeDrawer: React.FC<KnowledgeDrawerProps> = ({
         </button>
       )}
 
-      <aside className={`knowledge-drawer glass-panel-strong hud-interactive ${open ? '' : 'collapsed'}`}>
+      <aside
+        className={`knowledge-drawer glass-panel-strong hud-interactive ${
+          isMobile ? 'mobile-sheet' : ''
+        } ${open ? '' : 'collapsed'}`}
+      >
+        {isMobile && (
+          <div
+            className="sheet-handle-area"
+            onClick={onToggleOpen}
+            onTouchStart={handleHeaderTouchStart}
+            onTouchEnd={handleHeaderTouchEnd}
+            role="button"
+            tabIndex={0}
+            aria-label="Close Science Guide"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') onToggleOpen();
+            }}
+          >
+            <span className="sheet-handle-pill" />
+          </div>
+        )}
+
         {/* Drawer Header */}
         <div
-          style={{
-            padding: '13px 16px',
-            borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-          }}
+          className="drawer-header"
+          onTouchStart={handleHeaderTouchStart}
+          onTouchEnd={handleHeaderTouchEnd}
         >
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div className="section-eyebrow" style={{ color: activeObj.accentColor }}>
               {activeObj.category} · {realmInfo.scaleLabel}
             </div>
             <h2
               className="font-display"
-              style={{ fontSize: 17, fontWeight: 700, color: '#f8fafc', marginTop: 2 }}
+              style={{ fontSize: isMobile ? 16 : 17, fontWeight: 700, color: '#f8fafc', marginTop: 2 }}
             >
               {activeObj.name}
             </h2>
@@ -73,9 +112,9 @@ export const KnowledgeDrawer: React.FC<KnowledgeDrawerProps> = ({
             onClick={onToggleOpen}
             title="Collapse Guide"
             aria-label="Collapse Guide"
-            style={{ width: 30, height: 30, padding: 0 }}
+            style={{ width: isMobile ? 34 : 30, height: isMobile ? 34 : 30, padding: 0, flexShrink: 0 }}
           >
-            <ChevronRight size={16} />
+            {isMobile ? <X size={16} /> : viewportMode === 'tablet' ? <ChevronRight size={16} /> : <ChevronRight size={16} />}
           </button>
         </div>
 
@@ -186,8 +225,17 @@ export const KnowledgeDrawer: React.FC<KnowledgeDrawerProps> = ({
               paddingTop: 10,
             }}
           >
-            Tip: Drag to orbit in 3D, scroll to zoom, click luminous structures to inspect, or press
-            keys <span className="font-mono">1–5</span> to jump realms.
+            {isTouch ? (
+              <>
+                Tip: Drag with one finger to orbit in 3D, pinch with two fingers to zoom, and tap
+                luminous structures to inspect.
+              </>
+            ) : (
+              <>
+                Tip: Drag to orbit in 3D, scroll to zoom, click luminous structures to inspect, or
+                press keys <span className="font-mono">1–5</span> to jump realms.
+              </>
+            )}
             {state.realm === 'galaxies' && (
               <span>
                 {' '}

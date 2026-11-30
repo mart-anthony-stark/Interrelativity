@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Compass,
   Eye,
@@ -8,6 +8,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { REALMS } from '../data/encyclopedia';
+import { ViewportMode } from '../hooks/useViewport';
 import { RealmId } from '../types/cosmos';
 
 interface TopNavProps {
@@ -19,6 +20,7 @@ interface TopNavProps {
   onToggleAudio: () => void;
   onResetCamera: () => void;
   onEnterCinema: () => void;
+  viewportMode: ViewportMode;
 }
 
 export const TopNav: React.FC<TopNavProps> = ({
@@ -30,12 +32,22 @@ export const TopNav: React.FC<TopNavProps> = ({
   onToggleAudio,
   onResetCamera,
   onEnterCinema,
+  viewportMode,
 }) => {
+  const tabRefs = useRef<Partial<Record<RealmId, HTMLButtonElement | null>>>({});
+
+  useEffect(() => {
+    const activeBtn = tabRefs.current[activeRealm];
+    if (activeBtn && viewportMode !== 'desktop') {
+      activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [activeRealm, viewportMode]);
+
   return (
     <header className="top-nav glass-panel hud-interactive">
       <div className="brand-cluster">
         <div className="brand-orb">
-          <Orbit size={18} color="#ffffff" />
+          <Orbit size={viewportMode === 'mobile' ? 16 : 18} color="#ffffff" />
         </div>
         <div>
           <div className="brand-title font-display">INTERRELATIVITY</div>
@@ -49,6 +61,9 @@ export const TopNav: React.FC<TopNavProps> = ({
           return (
             <button
               key={realm.id}
+              ref={(el) => {
+                tabRefs.current[realm.id] = el;
+              }}
               type="button"
               className={`realm-tab ${isActive ? 'active' : ''}`}
               style={{ ['--tab-accent' as string]: realm.accent }}
@@ -71,12 +86,13 @@ export const TopNav: React.FC<TopNavProps> = ({
       <div className="nav-actions">
         <button
           type="button"
-          className={`icon-btn primary ${tourActive ? 'active' : ''}`}
+          className={`icon-btn primary tour-trigger-btn ${tourActive ? 'active' : ''}`}
           onClick={onToggleTour}
           title="Launch 8-Chapter Guided Cosmic Tour"
         >
           <Compass size={14} />
-          <span>{tourActive ? 'Tour Active' : 'Guided Tour'}</span>
+          <span className="tour-label-full">{tourActive ? 'Tour Active' : 'Guided Tour'}</span>
+          <span className="tour-label-short">{tourActive ? 'Tour' : 'Tour'}</span>
         </button>
 
         <button
