@@ -2,6 +2,12 @@
   "name": "interrelativity",
   "private": true,
   "version": "1.0.0",
+  "description": "Interactive 3D astrophysics, galaxy dynamics, and relativity simulator built with Three.js and React.",
+  "author": "Mart Anthony Salazar",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mart-anthony-stark/Interrelativity.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
