@@ -200,6 +200,26 @@ export const KnowledgeDrawer: React.FC<KnowledgeDrawerProps> = ({
             )}
           </div>
         </div>
+
+        <footer className="drawer-footer">
+          <span>
+            Created by{' '}
+            <a
+              href="https://github.com/mart-anthony-stark"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Mart Anthony Salazar
+            </a>
+          </span>
+          <a
+            href="https://github.com/mart-anthony-stark/Interrelativity"
+            target="_blank"
+            rel="noreferrer"
+          >
+            GitHub
+          </a>
+        </footer>
       </aside>
     </>
   );

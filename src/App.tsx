@@ -215,6 +215,20 @@ export function App() {
             onSelectObject={handleSelectObject}
           />
 
+          {/* Subtle Author Credit Pill when Tour is closed */}
+          {tourStep === null && (
+            <a
+              href="https://github.com/mart-anthony-stark"
+              target="_blank"
+              rel="noreferrer"
+              className="author-credit-pill glass-panel hud-interactive"
+              aria-label="Created by Mart Anthony Salazar"
+            >
+              <span>Built by</span>
+              <strong>Mart Anthony Salazar</strong>
+            </a>
+          )}
+
           {/* Optional Guided Cosmic Tour Bar */}
           {tourStep !== null && (
             <TourOverlay
