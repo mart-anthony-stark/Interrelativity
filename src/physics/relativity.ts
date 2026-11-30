@@ -1,6 +1,6 @@
 /**
- * Authentic Special Relativity, General Relativity & Cosmology calculations.
- * Units are normalized cleanly for real-time telemetry and educational precision.
+ * Special relativity, general relativity, and cosmology equations
+ * used for real-time telemetry and scene scaling.
  */
 
 export const SPEED_OF_LIGHT_KMS = 299792.458; // km/s

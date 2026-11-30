@@ -194,7 +194,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
                   <span />
                   <span />
                 </span>
-                Narrating · Studio AI
+                Narrating
               </span>
             )}
           </div>

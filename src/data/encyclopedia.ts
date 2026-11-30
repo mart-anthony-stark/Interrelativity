@@ -101,7 +101,7 @@ export const COSMIC_OBJECTS: Record<string, CosmicObjectInfo> = {
     category: 'Large-Scale Structure',
     accentColor: '#38bdf8',
     summary:
-      'On scales above 300 million light-years, galaxies weave into a breathtaking neural-like web of luminous filaments, dense supercluster intersections, and vast, nearly empty cosmic voids.',
+      'On scales above 300 million light-years, galaxies collect into a vast filamentary web of luminous strands, dense supercluster nodes, and nearly empty cosmic voids.',
     deepDive: [
       'Tiny quantum density fluctuations during cosmic inflation were stretched to astronomical scales and amplified over billions of years by dark matter gravity.',
       'Our Milky Way resides on the outskirts of the Laniakea Supercluster ("Immeasurable Heaven"), a gravitational watershed spanning 520 million light-years and containing roughly 100,000 galaxies flowing toward the Great Attractor.',
